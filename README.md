@@ -25,11 +25,13 @@ Test in locale: `npm i -g vercel`, poi `vercel dev` (con `ANTHROPIC_API_KEY` in 
 
 ## Email a ogni analisi (facoltativa)
 
-A ogni busta paga analizzata ricevi un'email con esito, periodo, CCNL, livello, lordo e netto (mai dati identificativi). Usa [Resend](https://resend.com) (gratis fino a 3.000 email/mese). Variabili d'ambiente su Vercel:
+A ogni busta paga analizzata ricevi un'email con esito, periodo, CCNL, livello, lordo e netto (mai dati identificativi), inviata con [SendGrid](https://sendgrid.com). Variabili d'ambiente su Vercel:
 
-- `RESEND_API_KEY`: la chiave API di Resend.
+- `SENDGRID_API_KEY`: chiave API SendGrid con permesso "Mail Send".
+- `NOTIFY_FROM`: mittente **verificato** su SendGrid (Settings → Sender Authentication → Single Sender Verification, oppure dominio autenticato).
 - `NOTIFY_EMAIL`: l'indirizzo che riceve gli avvisi (più indirizzi separati da virgola).
-- `NOTIFY_FROM` (facoltativa): mittente, es. `Busta paga <alert@tuodominio.it>`. Senza, usa `onboarding@resend.dev`, che può scrivere **solo all'email con cui ti sei registrato a Resend**; per altri destinatari verifica il tuo dominio su Resend.
+
+Se una delle tre manca, il tool funziona normalmente senza inviare email. Eventuali errori di invio compaiono nei log della funzione su Vercel.
 
 ## Incorporare in WordPress
 

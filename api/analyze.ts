@@ -143,24 +143,27 @@ function json(status: number, body: unknown): Response {
 }
 
 // ---------------------------------------------------------------------------
-// Notifica email (facoltativa) via Resend.
+// Notifica email (facoltativa) via SendGrid.
 // Invia solo dati NON identificativi (mai nomi, CF, IBAN o il file).
 // ---------------------------------------------------------------------------
 
 async function notifica(oggetto: string, testo: string): Promise<void> {
-  const apiKey = process.env.RESEND_API_KEY;
+  const apiKey = process.env.SENDGRID_API_KEY;
   const to = process.env.NOTIFY_EMAIL;
-  if (!apiKey || !to) return;
+  const from = process.env.NOTIFY_FROM; // deve essere un mittente verificato su SendGrid
+  if (!apiKey || !to || !from) return;
 
   try {
-    const res = await fetch("https://api.resend.com/emails", {
+    const res = await fetch("https://api.sendgrid.com/v3/mail/send", {
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({
-        from: process.env.NOTIFY_FROM || "Verifica busta paga <onboarding@resend.dev>",
-        to: to.split(",").map((s) => s.trim()),
+        personalizations: [
+          { to: to.split(",").map((email) => ({ email: email.trim() })).filter((r) => r.email) },
+        ],
+        from: { email: from, name: "Verifica busta paga" },
         subject: oggetto,
-        text: testo,
+        content: [{ type: "text/plain", value: testo }],
       }),
       signal: AbortSignal.timeout(5000),
     });
