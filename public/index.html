@@ -80,6 +80,7 @@
   .btn.secondary { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
   .btn.full { width: 100%; }
 
+  .captcha:not(:empty) { margin: 0 0 14px; }
   .error { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--err-bg); color: var(--err); }
 
   /* Loading */
@@ -186,6 +187,7 @@
       <span>Acconsento all'elaborazione del documento per l'analisi. Il file non viene salvato: viene inviato in modo cifrato al servizio di intelligenza artificiale e scartato al termine. Ti consigliamo di oscurare nome, codice fiscale e IBAN.</span>
     </label>
 
+    <div id="captcha" class="captcha"></div>
     <button type="button" class="btn full" id="go" disabled>Analizza la busta paga</button>
     <div id="err" class="error hidden" role="alert"></div>
   </section>
@@ -250,6 +252,35 @@
     if (window.parent !== window) window.parent.postMessage({ type: "busta-paga:scrolltop" }, "*");
   };
 
+  // ---- Captcha (Cloudflare Turnstile, attivo solo se configurato) ----------
+  let captcha = { enabled: false, token: null, widget: null };
+  const loadCaptcha = async () => {
+    try {
+      const cfg = await (await fetch("/api/config")).json();
+      if (!cfg.turnstileSiteKey) return;
+      captcha.enabled = true;
+      await new Promise((res, rej) => {
+        const s = document.createElement("script");
+        s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        s.async = true; s.onload = res; s.onerror = rej;
+        document.head.append(s);
+      });
+      captcha.widget = window.turnstile.render("#captcha", {
+        sitekey: cfg.turnstileSiteKey,
+        language: "it",
+        appearance: "interaction-only",
+        callback: (t) => { captcha.token = t; updateButton(); },
+        "expired-callback": () => { captcha.token = null; updateButton(); },
+        "error-callback": () => { captcha.token = null; updateButton(); },
+      });
+    } catch {
+      showError("Impossibile caricare la verifica anti-bot. Ricarica la pagina.");
+    }
+  };
+  const resetCaptcha = () => {
+    if (captcha.enabled && window.turnstile) { captcha.token = null; window.turnstile.reset(captcha.widget); updateButton(); }
+  };
+
   // ---- Views ----------------------------------------------------------------
   const show = (name) => {
     for (const v of ["upload", "loading", "result"]) $("view-" + v).classList.toggle("hidden", v !== name);
@@ -261,7 +292,10 @@
   // ---- File selection -------------------------------------------------------
   let selected = null; // { base64, mediaType, name }
 
-  const updateButton = () => { $("go").disabled = !(selected && $("consent").checked); };
+  const updateButton = () => {
+    $("go").disabled = !(selected && $("consent").checked && (!captcha.enabled || captcha.token));
+  };
+  loadCaptcha();
 
   const readAsBase64 = (blob) => new Promise((res, rej) => {
     const r = new FileReader();
@@ -352,6 +386,7 @@
         body: JSON.stringify({
           file: selected.base64,
           mediaType: selected.mediaType,
+          turnstileToken: captcha.token,
           contesto: {
             ccnl: $("ccnl").value, livello: $("livello").value,
             part_time: $("parttime").value, note: $("note").value,
@@ -367,6 +402,7 @@
       showError(err.message || "Connessione non riuscita. Riprova.");
     } finally {
       clearInterval(stepTimer);
+      resetCaptcha(); // il token vale una sola volta
     }
   });
 

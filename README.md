@@ -44,7 +44,20 @@ Se una delle tre manca, il tool funziona normalmente senza inviare email. Eventu
 ## Da fare prima di andare online
 
 - **Limita chi può incorporare il tool**: in `vercel.json` cambia `frame-ancestors *` in `frame-ancestors https://www.tuosito.it`.
-- **Protezione dai costi**: ogni analisi costa qualche centesimo di API. Imposta un limite di spesa nella console Anthropic e una regola di rate limit in **Vercel → Firewall** su `/api/analyze` (es. 5 richieste ogni 10 minuti per IP).
+- **Protezione dai costi** (vedi sotto).
+
+## Protezioni anti-abuso
+
+| Livello | Cosa fa | Come attivarlo |
+|---|---|---|
+| Limite di spesa Anthropic | Tetto mensile sicuro: oltre, l'API si ferma | Console Anthropic → Billing / Limits |
+| Rate limit (Upstash Redis) | Max 3 analisi/ora e 6/giorno per IP, max 150/giorno in totale | Vercel → Storage / Marketplace → **Upstash Redis** → collega al progetto (imposta da solo le variabili) |
+| Captcha (Cloudflare Turnstile) | Blocca bot e script | Cloudflare → Turnstile → aggiungi sito `bustapaga.vercel.app` → `TURNSTILE_SITE_KEY` e `TURNSTILE_SECRET_KEY` su Vercel |
+| Controllo origine | Rifiuta chiamate all'API non partite dalla pagina del tool | Sempre attivo |
+| Conteggio token | Rifiuta documenti troppo lunghi prima di pagare l'analisi | Sempre attivo (`MAX_INPUT_TOKENS`, default 30.000) |
+| Validazione file | Solo PDF/JPG/PNG/WEBP, max ~3 MB | Sempre attivo |
+
+Limiti modificabili con le variabili `LIMIT_PER_IP_HOUR`, `LIMIT_PER_IP_DAY`, `LIMIT_GLOBAL_DAY`. Se Upstash o Turnstile non sono configurati, quella protezione è disattivata (avviso nei log); se Upstash è configurato ma non risponde, le analisi vengono bloccate.
 - **Privacy (GDPR)**: le buste paga contengono dati personali. Aggiorna la privacy policy del sito indicando Anthropic come fornitore che elabora i documenti, e verifica il testo del consenso in `public/index.html`.
 - **Disclaimer**: l'analisi è informativa e può contenere errori; il testo in fondo alla pagina dei risultati lo dice già, adattalo se serve.
 
