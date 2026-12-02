@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verifica la tua busta paga</title>
+<meta name="robots" content="noindex">
+<style>
+  :root {
+    --accent: #1f6feb;
+    --accent-soft: color-mix(in srgb, var(--accent) 10%, white);
+    --ink: #1c2330;
+    --muted: #5d6778;
+    --line: #e3e7ee;
+    --bg: #ffffff;
+    --panel: #f7f9fc;
+    --ok: #1a7f4b;      --ok-bg: #e8f6ee;
+    --warn: #9a6200;    --warn-bg: #fff4dc;
+    --err: #b42318;     --err-bg: #fdecea;
+    --na: #5d6778;      --na-bg: #eef1f5;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body {
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 32px; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  p.lead { margin: 0 0 22px; color: var(--muted); }
+  .hidden { display: none !important; }
+
+  /* Upload */
+  .drop {
+    border: 2px dashed var(--line); border-radius: var(--radius); background: var(--panel);
+    padding: 32px 20px; text-align: center; cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+  }
+  .drop:hover, .drop.drag { border-color: var(--accent); background: var(--accent-soft); }
+  .drop:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .drop svg { width: 40px; height: 40px; color: var(--accent); }
+  .drop strong { display: block; margin: 8px 0 4px; font-size: 1.05rem; }
+  .drop small { color: var(--muted); }
+  .file-chip {
+    display: flex; align-items: center; gap: 10px; justify-content: space-between;
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--bg);
+  }
+  .file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .linkbtn { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 4px; }
+
+  details.extra { margin-top: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+  details.extra summary { cursor: pointer; padding: 12px 14px; font-weight: 600; }
+  details.extra .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 14px 14px; }
+  @media (max-width: 560px) { details.extra .grid { grid-template-columns: 1fr; } }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--muted); }
+  label.f.full { grid-column: 1 / -1; }
+  input[type=text], textarea {
+    font: inherit; font-size: 16px; color: var(--ink); padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--bg); width: 100%;
+  }
+  textarea { min-height: 76px; resize: vertical; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+
+  .consent { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0; font-size: .9rem; color: var(--muted); }
+  .consent input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 13px 22px;
+    background: var(--accent); color: #fff; cursor: pointer; min-height: 48px;
+    transition: filter .15s, transform .1s;
+    touch-action: manipulation;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; filter: none; transform: none; }
+  .btn.secondary { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+  .btn.full { width: 100%; }
+
+  .error { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--err-bg); color: var(--err); }
+
+  /* Loading */
+  .loading { text-align: center; padding: 48px 16px; }
+  .spinner {
+    width: 44px; height: 44px; margin: 0 auto 18px; border-radius: 50%;
+    border: 4px solid var(--accent-soft); border-top-color: var(--accent);
+    animation: spin .9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+  .loading .step { font-weight: 600; min-height: 1.6em; }
+  .loading small { color: var(--muted); }
+
+  /* Results */
+  .verdict { border-radius: var(--radius); padding: 18px 20px; margin-bottom: 20px; border: 1px solid transparent; }
+  .verdict .tag { display: inline-block; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .verdict p { margin: 0; }
+  .v-ok   { background: var(--ok-bg);   border-color: color-mix(in srgb, var(--ok) 25%, transparent); }   .v-ok .tag { color: var(--ok); }
+  .v-warn { background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 25%, transparent); } .v-warn .tag { color: var(--warn); }
+  .v-err  { background: var(--err-bg);  border-color: color-mix(in srgb, var(--err) 25%, transparent); }  .v-err .tag { color: var(--err); }
+
+  .section { margin: 26px 0; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: .92rem; margin-bottom: 14px; }
+  .meta b { color: var(--ink); font-weight: 600; }
+
+  .flow { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .flow-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); }
+  .flow-row:first-child { border-top: 0; }
+  .flow-row .lbl { color: var(--muted); }
+  .flow-row .val { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .flow-row.minus .val { color: var(--err); }
+  .flow-row.total { background: var(--accent-soft); }
+  .flow-row.total .lbl { color: var(--ink); font-weight: 700; }
+  .flow-row.total .val { font-size: 1.15rem; color: var(--ink); }
+
+  .explain { background: var(--panel); border-radius: var(--radius); padding: 16px 18px; white-space: pre-line; }
+
+  .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .check { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+  .check .ico { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .85rem; grid-row: span 2; }
+  .check .t { font-weight: 600; }
+  .check .d { color: var(--muted); font-size: .94rem; grid-column: 2; }
+  .check .vals { grid-column: 2; font-size: .88rem; display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+  .check .vals span { background: var(--panel); border-radius: 6px; padding: 2px 8px; }
+  .e-ok .ico { background: var(--ok-bg); color: var(--ok); }
+  .e-attenzione .ico { background: var(--warn-bg); color: var(--warn); }
+  .e-errore .ico { background: var(--err-bg); color: var(--err); }
+  .e-non_verificabile .ico { background: var(--na-bg); color: var(--na); }
+
+  .voci { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .voce { border-top: 1px solid var(--line); }
+  .voce:first-child { border-top: 0; }
+  .voce summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 11px 16px; }
+  .voce summary::-webkit-details-marker { display: none; }
+  .voce summary::after { content: "+"; color: var(--muted); font-weight: 700; width: 14px; text-align: center; }
+  .voce[open] summary::after { content: "−"; }
+  .voce .desc { min-width: 0; }
+  .voce .desc small { display: block; color: var(--muted); font-size: .8rem; }
+  .voce .amt { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .voce .amt.neg { color: var(--err); }
+  .voce .sp { padding: 0 16px 12px; color: var(--muted); font-size: .94rem; }
+
+  ul.q { margin: 0; padding-left: 20px; }
+  ul.q li { margin: 6px 0; }
+
+  .disclaimer { font-size: .82rem; color: var(--muted); margin-top: 24px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  @media print { .actions, .disclaimer button { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- STEP 1: upload -->
+  <section id="view-upload">
+    <h1>Verifica la tua busta paga</h1>
+    <p class="lead">Carica il cedolino: controlliamo calcoli, contributi e tasse e ti spieghiamo ogni voce in parole semplici.</p>
+
+    <div id="drop" class="drop" role="button" tabindex="0" aria-label="Carica la busta paga">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      <strong>Trascina qui la busta paga o tocca per sceglierla</strong>
+      <small>PDF, JPG, PNG o WEBP · max 3 MB · anche una foto va bene</small>
+    </div>
+    <input id="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" class="hidden">
+
+    <div id="chip" class="file-chip hidden">
+      <span id="chip-name"></span>
+      <button type="button" class="linkbtn" id="chip-remove">Cambia file</button>
+    </div>
+
+    <details class="extra">
+      <summary>Informazioni facoltative per una verifica più precisa</summary>
+      <div class="grid">
+        <label class="f">CCNL applicato<input type="text" id="ccnl" placeholder="es. Commercio Terziario" maxlength="200"></label>
+        <label class="f">Livello<input type="text" id="livello" placeholder="es. 4° livello" maxlength="100"></label>
+        <label class="f full">Orario di lavoro<input type="text" id="parttime" placeholder="es. full-time 40h, oppure part-time 24h settimanali" maxlength="200"></label>
+        <label class="f full">Cosa vuoi controllare?<textarea id="note" maxlength="1500" placeholder="es. Questo mese ho fatto 12 ore di straordinario, sono state pagate giuste?"></textarea></label>
+      </div>
+    </details>
+
+    <label class="consent">
+      <input type="checkbox" id="consent">
+      <span>Acconsento all'elaborazione del documento per l'analisi. Il file non viene salvato: viene inviato in modo cifrato al servizio di intelligenza artificiale e scartato al termine. Ti consigliamo di oscurare nome, codice fiscale e IBAN.</span>
+    </label>
+
+    <button type="button" class="btn full" id="go" disabled>Analizza la busta paga</button>
+    <div id="err" class="error hidden" role="alert"></div>
+  </section>
+
+  <!-- STEP 2: loading -->
+  <section id="view-loading" class="loading hidden" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <div class="step" id="step">Leggo il documento…</div>
+    <small>Di solito servono 30–90 secondi. Non chiudere la pagina.</small>
+  </section>
+
+  <!-- STEP 3: results -->
+  <section id="view-result" class="hidden">
+    <div id="result"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="again">Analizza un'altra busta paga</button>
+      <button type="button" class="btn secondary" id="print">Stampa / salva PDF</button>
+    </div>
+    <p class="disclaimer">Analisi automatica generata con intelligenza artificiale a scopo informativo: può contenere errori e non sostituisce il parere di un consulente del lavoro, del CAF o del sindacato. In caso di dubbi, chiedi chiarimenti al tuo ufficio paghe.</p>
+  </section>
+
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---- Config ---------------------------------------------------------------
+  const API_URL = "/api/analyze";
+  const MAX_BYTES = 3.2 * 1024 * 1024;
+  const IMG_MAX_SIDE = 2200;
+  const TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+
+  // Colore personalizzabile: ?accent=0a7d5a
+  const accent = new URLSearchParams(location.search).get("accent");
+  if (accent && /^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(accent)) {
+    document.documentElement.style.setProperty("--accent", "#" + accent);
+  }
+
+  // ---- Helpers --------------------------------------------------------------
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs = {}, ...children) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v; else n.setAttribute(k, v);
+    }
+    for (const c of children) if (c != null && c !== false) n.append(c instanceof Node ? c : String(c));
+    return n;
+  };
+  const eur = (v) => (typeof v === "number" && isFinite(v))
+    ? v.toLocaleString("it-IT", { style: "currency", currency: "EUR" }) : "—";
+
+  // ---- Auto-resize dell'iframe ---------------------------------------------
+  const postHeight = () => {
+    const h = Math.ceil(document.documentElement.scrollHeight);
+    if (window.parent !== window) window.parent.postMessage({ type: "busta-paga:height", height: h }, "*");
+  };
+  new ResizeObserver(postHeight).observe(document.body);
+  window.addEventListener("load", postHeight);
+  const scrollTop = () => {
+    window.scrollTo(0, 0);
+    if (window.parent !== window) window.parent.postMessage({ type: "busta-paga:scrolltop" }, "*");
+  };
+
+  // ---- Views ----------------------------------------------------------------
+  const show = (name) => {
+    for (const v of ["upload", "loading", "result"]) $("view-" + v).classList.toggle("hidden", v !== name);
+    scrollTop();
+  };
+  const showError = (msg) => { $("err").textContent = msg; $("err").classList.remove("hidden"); };
+  const clearError = () => $("err").classList.add("hidden");
+
+  // ---- File selection -------------------------------------------------------
+  let selected = null; // { base64, mediaType, name }
+
+  const updateButton = () => { $("go").disabled = !(selected && $("consent").checked); };
+
+  const readAsBase64 = (blob) => new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(",")[1]);
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(blob);
+  });
+
+  // Ridimensiona le foto per stare nei limiti e velocizzare l'upload
+  const compressImage = async (file) => {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, IMG_MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    let q = 0.88, blob;
+    do {
+      blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", q));
+      q -= 0.12;
+    } while (blob.size > MAX_BYTES && q > 0.3);
+    return blob;
+  };
+
+  const handleFile = async (file) => {
+    clearError();
+    if (!file) return;
+    if (!TYPES.includes(file.type)) {
+      showError("Formato non supportato. Carica un PDF o un'immagine (JPG, PNG, WEBP).");
+      return;
+    }
+    try {
+      let blob = file, mediaType = file.type;
+      if (file.type.startsWith("image/")) { blob = await compressImage(file); mediaType = "image/jpeg"; }
+      if (blob.size > MAX_BYTES) {
+        showError("Il file è troppo grande (max 3 MB). Prova a esportare il PDF in qualità ridotta o a caricare una foto.");
+        return;
+      }
+      selected = { base64: await readAsBase64(blob), mediaType, name: file.name };
+      $("chip-name").textContent = "📄 " + file.name;
+      $("chip").classList.remove("hidden");
+      $("drop").classList.add("hidden");
+      updateButton();
+    } catch {
+      showError("Non riesco a leggere il file. Prova con un altro formato.");
+    }
+  };
+
+  const drop = $("drop");
+  drop.addEventListener("click", () => $("file").click());
+  drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } });
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("drag"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("drag"));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("drag"); handleFile(e.dataTransfer.files[0]); });
+  $("file").addEventListener("change", (e) => handleFile(e.target.files[0]));
+  $("chip-remove").addEventListener("click", () => {
+    selected = null; $("file").value = "";
+    $("chip").classList.add("hidden"); $("drop").classList.remove("hidden");
+    updateButton();
+  });
+  $("consent").addEventListener("change", updateButton);
+
+  // ---- Analysis -------------------------------------------------------------
+  const STEPS = [
+    "Leggo il documento…",
+    "Riconosco le voci della busta paga…",
+    "Controllo i contributi INPS…",
+    "Ricalcolo IRPEF e detrazioni…",
+    "Verifico straordinari, ferie e ratei…",
+    "Preparo la spiegazione…",
+  ];
+  let stepTimer;
+
+  $("go").addEventListener("click", async () => {
+    if (!selected) return;
+    clearError();
+    show("loading");
+    let i = 0;
+    $("step").textContent = STEPS[0];
+    stepTimer = setInterval(() => { i = Math.min(i + 1, STEPS.length - 1); $("step").textContent = STEPS[i]; }, 9000);
+
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          file: selected.base64,
+          mediaType: selected.mediaType,
+          contesto: {
+            ccnl: $("ccnl").value, livello: $("livello").value,
+            part_time: $("parttime").value, note: $("note").value,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.analisi) throw new Error(data.error || "Si è verificato un errore. Riprova.");
+      render(data.analisi);
+      show("result");
+    } catch (err) {
+      show("upload");
+      showError(err.message || "Connessione non riuscita. Riprova.");
+    } finally {
+      clearInterval(stepTimer);
+    }
+  });
+
+  // ---- Rendering ------------------------------------------------------------
+  const GIUDIZIO = {
+    corretta:               { cls: "v-ok",   tag: "Busta paga corretta" },
+    probabilmente_corretta: { cls: "v-ok",   tag: "Probabilmente corretta" },
+    da_verificare:          { cls: "v-warn", tag: "Alcuni punti da verificare" },
+    anomalie:               { cls: "v-err",  tag: "Possibili errori trovati" },
+  };
+  const ESITO = {
+    ok: { ico: "✓", label: "Corretto" },
+    attenzione: { ico: "!", label: "Da verificare" },
+    errore: { ico: "✕", label: "Errore" },
+    non_verificabile: { ico: "?", label: "Non verificabile" },
+  };
+  const ORDER = { errore: 0, attenzione: 1, ok: 2, non_verificabile: 3 };
+  const NEGATIVE = new Set(["contributo", "imposta", "trattenuta_altro"]);
+
+  const render = (a) => {
+    const root = $("result");
+    root.replaceChildren();
+
+    if (!a.documento_valido) {
+      root.append(
+        el("div", { class: "verdict v-warn" },
+          el("div", { class: "tag" }, "Documento non riconosciuto"),
+          el("p", {}, a.motivo_non_valido || "Il file caricato non sembra una busta paga leggibile. Prova con un PDF o una foto più nitida.")),
+      );
+      return;
+    }
+
+    const g = GIUDIZIO[a.giudizio] || GIUDIZIO.da_verificare;
+    root.append(el("h1", {}, "Risultato dell'analisi"));
+
+    const d = a.dati || {};
+    const meta = el("div", { class: "meta" });
+    const addMeta = (k, v) => { if (v) meta.append(el("span", {}, k + ": ", el("b", {}, v))); };
+    addMeta("Periodo", d.periodo); addMeta("CCNL", d.ccnl); addMeta("Livello", d.livello);
+    addMeta("Contratto", d.tipo_contratto);
+    if (typeof d.percentuale_part_time === "number" && d.percentuale_part_time < 100) addMeta("Part-time", d.percentuale_part_time + "%");
+    root.append(meta);
+
+    root.append(el("div", { class: "verdict " + g.cls }, el("div", { class: "tag" }, g.tag), el("p", {}, a.riepilogo)));
+
+    // Dal lordo al netto
+    const t = a.totali || {};
+    const rows = [
+      ["Retribuzione lorda", t.retribuzione_lorda, ""],
+      ["Contributi INPS a tuo carico", t.contributi_dipendente, "minus"],
+      ["IRPEF netta (dopo le detrazioni)", t.irpef_netta, "minus"],
+      ["Addizionali regionali e comunali", t.addizionali, "minus"],
+      ["Netto in busta", t.netto_in_busta, "total"],
+    ].filter(([, v, c]) => typeof v === "number" || c === "total");
+    const flow = el("div", { class: "flow" });
+    for (const [lbl, v, c] of rows) {
+      flow.append(el("div", { class: "flow-row " + c }, el("span", { class: "lbl" }, lbl),
+        el("span", { class: "val" }, (c === "minus" && v ? "− " : "") + eur(v))));
+    }
+    root.append(el("div", { class: "section" }, el("h2", {}, "Dal lordo al netto"), flow));
+
+    if (a.spiegazione_semplice) {
+      root.append(el("div", { class: "section" }, el("h2", {}, "La tua busta paga spiegata semplice"),
+        el("div", { class: "explain" }, a.spiegazione_semplice)));
+    }
+
+    // Verifiche
+    const checks = [...(a.verifiche || [])].sort((x, y) => (ORDER[x.esito] ?? 9) - (ORDER[y.esito] ?? 9));
+    if (checks.length) {
+      const ul = el("ul", { class: "checks" });
+      for (const c of checks) {
+        const e = ESITO[c.esito] || ESITO.non_verificabile;
+        const vals = el("div", { class: "vals" });
+        if (c.valore_atteso) vals.append(el("span", {}, "Atteso: " + c.valore_atteso));
+        if (c.valore_in_busta) vals.append(el("span", {}, "In busta: " + c.valore_in_busta));
+        ul.append(el("li", { class: "check e-" + c.esito },
+          el("span", { class: "ico", "aria-label": e.label, title: e.label }, e.ico),
+          el("span", { class: "t" }, c.titolo),
+          el("span", { class: "d" }, c.dettaglio),
+          vals.childElementCount ? vals : null));
+      }
+      root.append(el("div", { class: "section" }, el("h2", {}, "Controlli effettuati"), ul));
+    }
+
+    // Voci
+    const voci = (a.voci || []).filter((v) => v.descrizione);
+    if (voci.length) {
+      const box = el("div", { class: "voci" });
+      for (const v of voci) {
+        const neg = NEGATIVE.has(v.categoria);
+        box.append(el("details", { class: "voce" },
+          el("summary", {},
+            el("span", { class: "desc" }, v.descrizione, v.codice ? el("small", {}, "Codice " + v.codice) : null),
+            el("span", { class: "amt" + (neg ? " neg" : "") }, (neg && v.importo ? "− " : "") + eur(v.importo))),
+          el("div", { class: "sp" }, v.spiegazione)));
+      }
+      root.append(el("div", { class: "section" }, el("h2", {}, "Tutte le voci, una per una"),
+        el("p", { class: "lead", style: "margin-bottom:12px" }, "Tocca una voce per leggere cosa significa."), box));
+    }
+
+    // Domande
+    const qs = a.domande_per_ufficio_paghe || [];
+    if (qs.length) {
+      const ul = el("ul", { class: "q" });
+      for (const q of qs) ul.append(el("li", {}, q));
+      root.append(el("div", { class: "section" }, el("h2", {}, "Cosa chiedere all'ufficio paghe"), ul));
+    }
+  };
+
+  $("again").addEventListener("click", () => {
+    $("chip-remove").click();
+    $("result").replaceChildren();
+    show("upload");
+  });
+  $("print").addEventListener("click", () => window.print());
+})();
+</script>
+</body>
+</html>

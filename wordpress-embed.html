@@ -1,0 +1,27 @@
+<!--
+  Incolla questo codice in un blocco "HTML personalizzato" di WordPress.
+  Sostituisci https://TUO-PROGETTO.vercel.app con l'URL del tuo deploy Vercel.
+  Opzionale: ?accent=1f6feb per cambiare il colore principale (esadecimale senza #).
+-->
+<iframe
+  id="busta-paga-tool"
+  src="https://TUO-PROGETTO.vercel.app/?accent=1f6feb"
+  title="Verifica la tua busta paga"
+  style="width:100%;border:0;min-height:640px;display:block;"
+  loading="lazy"
+  allow="clipboard-write"
+></iframe>
+<script>
+  (function () {
+    var iframe = document.getElementById("busta-paga-tool");
+    var origin = new URL(iframe.src).origin;
+    window.addEventListener("message", function (e) {
+      if (e.origin !== origin || !e.data) return;
+      if (e.data.type === "busta-paga:height") {
+        iframe.style.height = e.data.height + "px";
+      } else if (e.data.type === "busta-paga:scrolltop") {
+        iframe.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  })();
+</script>
