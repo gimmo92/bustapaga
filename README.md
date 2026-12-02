@@ -23,6 +23,13 @@ Nessun file viene salvato: il documento passa in memoria e viene scartato a fine
 
 Test in locale: `npm i -g vercel`, poi `vercel dev` (con `ANTHROPIC_API_KEY` in un file `.env`).
 
+## Notifiche a ogni analisi (facoltative)
+
+A ogni busta paga analizzata può arrivarti un messaggio con esito, periodo, CCNL, livello, lordo e netto (mai dati identificativi). Imposta una o entrambe le opzioni come variabili d'ambiente su Vercel e rifai il deploy:
+
+- **Telegram**: crea un bot con [@BotFather](https://t.me/BotFather) → `TELEGRAM_BOT_TOKEN`; scrivi un messaggio al bot, poi apri `https://api.telegram.org/bot<TOKEN>/getUpdates` e copia `chat.id` → `TELEGRAM_CHAT_ID`.
+- **Slack o Discord**: crea un "Incoming Webhook" (Slack) o un webhook del canale (Discord → Impostazioni canale → Integrazioni) → `NOTIFY_WEBHOOK_URL`.
+
 ## Incorporare in WordPress
 
 1. Apri `wordpress-embed.html`, sostituisci `https://TUO-PROGETTO.vercel.app` con il tuo URL.

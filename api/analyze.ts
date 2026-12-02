@@ -142,6 +142,68 @@ function json(status: number, body: unknown): Response {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Notifiche (facoltative): Telegram e/o webhook Slack/Discord.
+// Inviano solo dati NON identificativi (mai nomi, CF, IBAN o il file).
+// ---------------------------------------------------------------------------
+
+async function notifica(testo: string): Promise<void> {
+  const invii: Promise<unknown>[] = [];
+  const signal = AbortSignal.timeout(5000);
+
+  const tgToken = process.env.TELEGRAM_BOT_TOKEN;
+  const tgChat = process.env.TELEGRAM_CHAT_ID;
+  if (tgToken && tgChat) {
+    invii.push(
+      fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ chat_id: tgChat, text: testo }),
+        signal,
+      }),
+    );
+  }
+
+  const webhook = process.env.NOTIFY_WEBHOOK_URL;
+  if (webhook) {
+    // "text" per Slack, "content" per Discord
+    invii.push(
+      fetch(webhook, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: testo, content: testo }),
+        signal,
+      }),
+    );
+  }
+
+  const esiti = await Promise.allSettled(invii);
+  for (const e of esiti) if (e.status === "rejected") console.error("Notifica non inviata:", e.reason);
+}
+
+const GIUDIZIO_LABEL: Record<Analisi["giudizio"], string> = {
+  corretta: "✅ corretta",
+  probabilmente_corretta: "✅ probabilmente corretta",
+  da_verificare: "⚠️ da verificare",
+  anomalie: "❌ anomalie",
+};
+
+function testoNotifica(a: Analisi, tipoFile: string): string {
+  if (!a.documento_valido) return `📄 Nuovo caricamento: documento non valido (${tipoFile}).`;
+  const eur = (v: number | null) =>
+    v == null ? "—" : v.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+  const errori = a.verifiche.filter((v) => v.esito === "errore").length;
+  const attenzioni = a.verifiche.filter((v) => v.esito === "attenzione").length;
+  return [
+    "📄 Nuova busta paga analizzata",
+    `Esito: ${GIUDIZIO_LABEL[a.giudizio]} (${errori} errori, ${attenzioni} attenzioni)`,
+    `Periodo: ${a.dati.periodo ?? "—"}`,
+    `CCNL: ${a.dati.ccnl ?? "—"} · Livello: ${a.dati.livello ?? "—"}`,
+    `Qualifica: ${a.dati.qualifica ?? "—"} · Contratto: ${a.dati.tipo_contratto ?? "—"}`,
+    `Lordo: ${eur(a.totali.retribuzione_lorda)} · Netto: ${eur(a.totali.netto_in_busta)}`,
+  ].join("\n");
+}
+
 function clip(value: unknown, max = 500): string {
   return typeof value === "string" ? value.slice(0, max).trim() : "";
 }
@@ -211,6 +273,8 @@ export async function POST(request: Request): Promise<Response> {
     if (response.stop_reason === "max_tokens" || !response.parsed_output) {
       return json(502, { error: "L'analisi non è stata completata. Riprova tra poco." });
     }
+
+    await notifica(testoNotifica(response.parsed_output, mediaType));
 
     return json(200, { analisi: response.parsed_output });
   } catch (error) {
