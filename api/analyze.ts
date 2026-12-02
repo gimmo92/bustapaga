@@ -143,42 +143,31 @@ function json(status: number, body: unknown): Response {
 }
 
 // ---------------------------------------------------------------------------
-// Notifiche (facoltative): Telegram e/o webhook Slack/Discord.
-// Inviano solo dati NON identificativi (mai nomi, CF, IBAN o il file).
+// Notifica email (facoltativa) via Resend.
+// Invia solo dati NON identificativi (mai nomi, CF, IBAN o il file).
 // ---------------------------------------------------------------------------
 
-async function notifica(testo: string): Promise<void> {
-  const invii: Promise<unknown>[] = [];
-  const signal = AbortSignal.timeout(5000);
+async function notifica(oggetto: string, testo: string): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const to = process.env.NOTIFY_EMAIL;
+  if (!apiKey || !to) return;
 
-  const tgToken = process.env.TELEGRAM_BOT_TOKEN;
-  const tgChat = process.env.TELEGRAM_CHAT_ID;
-  if (tgToken && tgChat) {
-    invii.push(
-      fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chat_id: tgChat, text: testo }),
-        signal,
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        from: process.env.NOTIFY_FROM || "Verifica busta paga <onboarding@resend.dev>",
+        to: to.split(",").map((s) => s.trim()),
+        subject: oggetto,
+        text: testo,
       }),
-    );
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) console.error("Email non inviata:", res.status, await res.text());
+  } catch (error) {
+    console.error("Email non inviata:", error);
   }
-
-  const webhook = process.env.NOTIFY_WEBHOOK_URL;
-  if (webhook) {
-    // "text" per Slack, "content" per Discord
-    invii.push(
-      fetch(webhook, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: testo, content: testo }),
-        signal,
-      }),
-    );
-  }
-
-  const esiti = await Promise.allSettled(invii);
-  for (const e of esiti) if (e.status === "rejected") console.error("Notifica non inviata:", e.reason);
 }
 
 const GIUDIZIO_LABEL: Record<Analisi["giudizio"], string> = {
@@ -274,7 +263,13 @@ export async function POST(request: Request): Promise<Response> {
       return json(502, { error: "L'analisi non è stata completata. Riprova tra poco." });
     }
 
-    await notifica(testoNotifica(response.parsed_output, mediaType));
+    const a = response.parsed_output;
+    await notifica(
+      a.documento_valido
+        ? `Nuova busta paga: ${GIUDIZIO_LABEL[a.giudizio]} · ${a.dati.periodo ?? ""}`
+        : "Nuovo caricamento: documento non valido",
+      testoNotifica(a, mediaType),
+    );
 
     return json(200, { analisi: response.parsed_output });
   } catch (error) {

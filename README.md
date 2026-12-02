@@ -23,12 +23,13 @@ Nessun file viene salvato: il documento passa in memoria e viene scartato a fine
 
 Test in locale: `npm i -g vercel`, poi `vercel dev` (con `ANTHROPIC_API_KEY` in un file `.env`).
 
-## Notifiche a ogni analisi (facoltative)
+## Email a ogni analisi (facoltativa)
 
-A ogni busta paga analizzata può arrivarti un messaggio con esito, periodo, CCNL, livello, lordo e netto (mai dati identificativi). Imposta una o entrambe le opzioni come variabili d'ambiente su Vercel e rifai il deploy:
+A ogni busta paga analizzata ricevi un'email con esito, periodo, CCNL, livello, lordo e netto (mai dati identificativi). Usa [Resend](https://resend.com) (gratis fino a 3.000 email/mese). Variabili d'ambiente su Vercel:
 
-- **Telegram**: crea un bot con [@BotFather](https://t.me/BotFather) → `TELEGRAM_BOT_TOKEN`; scrivi un messaggio al bot, poi apri `https://api.telegram.org/bot<TOKEN>/getUpdates` e copia `chat.id` → `TELEGRAM_CHAT_ID`.
-- **Slack o Discord**: crea un "Incoming Webhook" (Slack) o un webhook del canale (Discord → Impostazioni canale → Integrazioni) → `NOTIFY_WEBHOOK_URL`.
+- `RESEND_API_KEY`: la chiave API di Resend.
+- `NOTIFY_EMAIL`: l'indirizzo che riceve gli avvisi (più indirizzi separati da virgola).
+- `NOTIFY_FROM` (facoltativa): mittente, es. `Busta paga <alert@tuodominio.it>`. Senza, usa `onboarding@resend.dev`, che può scrivere **solo all'email con cui ti sei registrato a Resend**; per altri destinatari verifica il tuo dominio su Resend.
 
 ## Incorporare in WordPress
 
